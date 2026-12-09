@@ -106,7 +106,9 @@ options:
 ├── 06-rMATS_A3SS_translation.R
 ├── 07-rMATS_A5SS_translation.R
 ├── 08-merge-fasta.sh
-├── 09-filter-fasta.sh
+├── 04-translate-splice-events.R
+├── 05-merge-fasta.sh
+├── 06-filter-fasta.sh
 ├── input
 │   └── UP000005640_9606.fasta
 ├── README.md
