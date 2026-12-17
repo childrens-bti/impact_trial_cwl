@@ -330,5 +330,5 @@ hints:
 - class: "sbg:maxNumberOfParallelInstances"
   value: 2
 "sbg:links":
-- id: "https://github.com/childrens-bti/somatic_event_translation_cwl"
+- id: "https://github.com/childrens-bti/somatic_event_translation_cwl/releases/tag/v1.3.0"
   label: github-release

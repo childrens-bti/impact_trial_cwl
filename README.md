@@ -1,6 +1,6 @@
 # Somatic Event Translation CWL Workflow
 
-**Latest Release:** v1.1.2 (Stable)
+**Latest Release:** v1.3.0 (Stable)
 
 This repository contains a Common Workflow Language (CWL) implementation of the somatic event translation pipeline (formerly `impact_trial_cwl`), which translates SNVs/indels, gene fusions and splice events into a sample-specific peptide FASTA.
 
