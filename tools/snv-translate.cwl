@@ -8,9 +8,9 @@ doc: |
 
 requirements:
   DockerRequirement:
-    dockerPull: "pgc-images.sbgenomics.com/childrens-bti/impact_trial_cwl:v1.3.0"
+    dockerPull: "pgc-images.sbgenomics.com/childrens-bti/somatic_event_translation_cwl:v1.3.0"
 
-baseCommand: [python, /opt/impact_trial/scripts/translation/01-snv-translate.py]
+baseCommand: [python, /opt/somatic_event_translation/scripts/translation/01-snv-translate.py]
 
 arguments:
   - prefix: -i

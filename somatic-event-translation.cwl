@@ -2,7 +2,7 @@
 cwlVersion: v1.2
 class: Workflow
 
-label: IMPACT Trial Peptide Discovery Pipeline
+label: Somatic Event Translation Pipeline
 doc: |
   Complete workflow for tumor-specific peptide discovery from:
   - SNVs/Indels (MAF files)
@@ -330,5 +330,5 @@ hints:
 - class: "sbg:maxNumberOfParallelInstances"
   value: 2
 "sbg:links":
-- id: "https://github.com/childrens-bti/impact_trial_cwl"
+- id: "https://github.com/childrens-bti/somatic_event_translation_cwl/releases/tag/v1.3.0"
   label: github-release

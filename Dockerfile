@@ -1,6 +1,6 @@
 FROM rocker/tidyverse:4.4.0
 
-LABEL description="IMPACT Trial peptide discovery pipeline environment"
+LABEL description="Somatic event translation pipeline environment"
 
 # =============================================================================
 # System Dependencies
@@ -96,23 +96,23 @@ RUN curl -fsSL https://github.com/shenwei356/seqkit/releases/download/v2.10.1/se
 # =============================================================================
 # Install Pipeline Scripts
 # =============================================================================
-WORKDIR /opt/impact_trial
+WORKDIR /opt/somatic_event_translation
 
 # Copy scripts (exclude input and results directories)
-COPY scripts/create-gtex-matrices/*.R /opt/impact_trial/scripts/create-gtex-matrices/
-COPY scripts/splice-junction-filtering/*.R /opt/impact_trial/scripts/splice-junction-filtering/
-COPY scripts/translation/*.py /opt/impact_trial/scripts/translation/
-COPY scripts/translation/*.R /opt/impact_trial/scripts/translation/
-COPY scripts/translation/*.sh /opt/impact_trial/scripts/translation/
-COPY scripts/translation/util/ /opt/impact_trial/scripts/translation/util/
+COPY scripts/create-gtex-matrices/*.R /opt/somatic_event_translation/scripts/create-gtex-matrices/
+COPY scripts/splice-junction-filtering/*.R /opt/somatic_event_translation/scripts/splice-junction-filtering/
+COPY scripts/translation/*.py /opt/somatic_event_translation/scripts/translation/
+COPY scripts/translation/*.R /opt/somatic_event_translation/scripts/translation/
+COPY scripts/translation/*.sh /opt/somatic_event_translation/scripts/translation/
+COPY scripts/translation/util/ /opt/somatic_event_translation/scripts/translation/util/
 
 # Make scripts executable and readable
-RUN find /opt/impact_trial/scripts -type f \( -name "*.py" -o -name "*.R" -o -name "*.sh" \) -exec chmod 755 {} \; && \
-    find /opt/impact_trial/scripts -type d -exec chmod 755 {} \; && \
-    chown -R 1000:1000 /opt/impact_trial/scripts
+RUN find /opt/somatic_event_translation/scripts -type f \( -name "*.py" -o -name "*.R" -o -name "*.sh" \) -exec chmod 755 {} \; && \
+    find /opt/somatic_event_translation/scripts -type d -exec chmod 755 {} \; && \
+    chown -R 1000:1000 /opt/somatic_event_translation/scripts
 
 # Add scripts to PATH
-ENV PATH="/opt/impact_trial/scripts/create-gtex-matrices:/opt/impact_trial/scripts/splice-junction-filtering:/opt/impact_trial/scripts/translation:${PATH}"
+ENV PATH="/opt/somatic_event_translation/scripts/create-gtex-matrices:/opt/somatic_event_translation/scripts/splice-junction-filtering:/opt/somatic_event_translation/scripts/translation:${PATH}"
 
 # =============================================================================
 # Finalize

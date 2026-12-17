@@ -1,8 +1,8 @@
-# IMPACT Trial CWL Workflow
+# Somatic Event Translation CWL Workflow
 
-**Latest Release:** v1.1.2 (Stable)
+**Latest Release:** v1.3.0 (Stable)
 
-This repository contains a Common Workflow Language (CWL) implementation of the IMPACT Trial peptide discovery pipeline.
+This repository contains a Common Workflow Language (CWL) implementation of the somatic event translation pipeline (formerly `impact_trial_cwl`), which translates SNVs/indels, gene fusions and splice events into a sample-specific peptide FASTA.
 
 ## Pipeline Overview
 
@@ -27,9 +27,9 @@ The workflow performs tumor-specific peptide discovery from multiple genomic alt
 
 ```
 .
-├── impact-trial.cwl                      # Main workflow (7 steps)
+├── somatic-event-translation.cwl                      # Main workflow (7 steps)
 ├── params/
-│   └── impact-trial-inputs.yml           # Example input parameters
+│   └── somatic-event-translation-inputs.yml           # Example input parameters
 ├── tools/
 │   ├── filter-splice-events.cwl          # Step 1 CWL tool
 │   ├── snv-translate.cwl                 # Step 2 CWL tool
@@ -70,7 +70,7 @@ bash download_data.sh
 
 ### 2. Prepare Input Parameters
 
-Edit `params/impact-trial-inputs.yml` to specify your input files and parameters:
+Edit `params/somatic-event-translation-inputs.yml` to specify your input files and parameters:
 
 ```yaml
 # Sample output basenames
@@ -84,7 +84,7 @@ gtex_se_junction_matrix:
 gtex_se_target_matrix:
   class: File
   path: ../data/gtex-se-target-mat-raw.qs2
-# ... (see params/impact-trial-inputs.yml for full example)
+# ... (see params/somatic-event-translation-inputs.yml for full example)
 
 # Optional DNA inputs: include this block only when SNV translation is needed
 output_basename_dna: "BS_1CZPVCXR_taskid"
@@ -113,14 +113,14 @@ cds_file:
 Using cwltool:
 
 ```bash
-cwltool --outdir outputs/patient_1 impact-trial.cwl params/impact-trial-inputs.yml
+cwltool --outdir outputs/patient_1 somatic-event-translation.cwl params/somatic-event-translation-inputs.yml
 ```
 
 With additional options for temporary file management:
 
 ```bash
 cwltool --leave-tmpdir --tmpdir-prefix ./.cwl-tmp/ --tmp-outdir-prefix ./.cwl-out/ \
-    --outdir outputs/patient_1 impact-trial.cwl params/impact-trial-inputs.yml
+    --outdir outputs/patient_1 somatic-event-translation.cwl params/somatic-event-translation-inputs.yml
 ```
 
 ## Outputs
@@ -197,7 +197,7 @@ All outputs are written directly to the specified output directory (e.g., `outpu
 ## Docker Image
 
 The workflow uses a unified Docker image containing all required dependencies:
-- **Image:** `pgc-images.sbgenomics.com/childrens-bti/impact_trial_cwl:v1.3.0`
+- **Image:** `pgc-images.sbgenomics.com/childrens-bti/somatic_event_translation_cwl:v1.3.0`
 - **Base:** `rocker/tidyverse:4.4.0`
 - **Includes:** R packages (tidyverse, qs2, Biostrings, rtracklayer, optparse), Python 3.10, rpg 2.0.3, NCBI BLAST+, bedtools, samtools, seqkit
 
@@ -206,7 +206,7 @@ The workflow uses a unified Docker image containing all required dependencies:
 ### Adding New Tools
 
 1. Create a new CWL CommandLineTool in `tools/`
-2. Update the main workflow in `impact-trial.cwl`
+2. Update the main workflow in `somatic-event-translation.cwl`
 3. Add corresponding script files in `scripts/`
 
 ### Testing
@@ -220,7 +220,7 @@ cwltool tools/snv-translate.cwl test-inputs.yml
 Validate workflow:
 
 ```bash
-cwltool --validate impact-trial.cwl
+cwltool --validate somatic-event-translation.cwl
 ```
 
 ## License

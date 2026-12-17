@@ -33,8 +33,8 @@ sample <- opt$sample_id
 # Outputs will be written directly to current directory
 
 # Source utility functions from Docker image
-source("/opt/impact_trial/scripts/translation/util/get_seq.R")
-source("/opt/impact_trial/scripts/translation/util/translate_all_phases.R")
+source("/opt/somatic_event_translation/scripts/translation/util/get_seq.R")
+source("/opt/somatic_event_translation/scripts/translation/util/translate_all_phases.R")
 
 ### Input genome and output (file staged in current directory by CWL)
 genome_fa <- "GRCh38.primary_assembly.genome.fa.gz"

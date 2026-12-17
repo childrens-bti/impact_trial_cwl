@@ -9,13 +9,13 @@ doc: |
 
 requirements:
   DockerRequirement:
-    dockerPull: "pgc-images.sbgenomics.com/childrens-bti/impact_trial_cwl:v1.3.0"
+    dockerPull: "pgc-images.sbgenomics.com/childrens-bti/somatic_event_translation_cwl:v1.3.0"
   InitialWorkDirRequirement:
     listing:
       - $(inputs.uniprot_fasta)
       - $(inputs.custom_fasta)
 
-baseCommand: [bash, /opt/impact_trial/scripts/translation/06-filter-fasta.sh]
+baseCommand: [bash, /opt/somatic_event_translation/scripts/translation/06-filter-fasta.sh]
 
 arguments:
   - prefix: --custom_fasta
