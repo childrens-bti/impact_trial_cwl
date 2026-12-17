@@ -8,12 +8,12 @@ doc: |
 
 requirements:
   DockerRequirement:
-    dockerPull: "pgc-images.sbgenomics.com/childrens-bti/impact_trial_cwl:v1.3.0"
+    dockerPull: "pgc-images.sbgenomics.com/childrens-bti/somatic_event_translation_cwl:v1.3.0"
   InitialWorkDirRequirement:
     listing:
       - $(inputs.genome_fasta)
 
-baseCommand: [Rscript, --vanilla, /opt/impact_trial/scripts/translation/04-translate-splice-events.R]
+baseCommand: [Rscript, --vanilla, /opt/somatic_event_translation/scripts/translation/04-translate-splice-events.R]
 
 arguments:
   - prefix: --input
