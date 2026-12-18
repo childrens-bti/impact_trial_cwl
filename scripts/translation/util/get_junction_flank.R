@@ -66,7 +66,13 @@ build_exon_index <- function(gtf_file, mane_ids = character(0), coords = NULL) {
   data.table::setindexv(d, c("chrom", "eend"))
   data.table::setindexv(d, c("chrom", "estart"))
 
-  list(d = d, rk = rk, n_exons = nrow(d), n_tx = nrow(rank))
+  ## Lazy per-transcript chain cache. Transcripts recur heavily across
+  ## junctions -- a boundary carries a median of 8, and neighbouring junctions
+  ## share them -- so the same chain is otherwise re-joined many times. Filling
+  ## it on demand keeps the win without paying the upfront split() over every
+  ## transcript that the hashed-environment version did.
+  list(d = d, rk = rk, n_exons = nrow(d), n_tx = nrow(rank),
+       cache = new.env(hash = TRUE, parent = emptyenv()))
 }
 
 ## Transcripts with an exon ending (or starting) at `coord`, best-ranked first.
@@ -98,12 +104,17 @@ build_exon_index <- function(gtf_file, mane_ids = character(0), coords = NULL) {
 }
 
 .chain_of <- function(idx, q_tx, q_chr) {
+  ck <- paste0(q_tx, "@", q_chr)
+  hit <- idx$cache[[ck]]
+  if (!is.null(hit)) return(if (identical(hit, NA)) NULL else hit)
   ch <- idx$d[list(q_tx), on = "tx", nomatch = NULL]   # keyed: ordered by estart
   ## PAR genes appear on chrX and chrY. Subset with which() on an extracted
   ## vector rather than a data.table expression, which would shadow q_chr.
   keep <- which(ch[["chrom"]] == q_chr)
-  if (!length(keep)) return(NULL)
-  ch[keep, ]
+  if (!length(keep)) { assign(ck, NA, envir = idx$cache); return(NULL) }
+  ch <- ch[keep, ]
+  assign(ck, ch, envir = idx$cache)
+  ch
 }
 
 ## max_exons bounds how much UNOBSERVED splicing a window may assert. The
