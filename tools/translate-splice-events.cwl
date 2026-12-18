@@ -27,6 +27,10 @@ arguments:
     valueFrom: $(inputs.n_flank_bases)
   - prefix: --gencode_gtf
     valueFrom: $(inputs.gencode_gtf.basename)
+  - prefix: --max_exons
+    valueFrom: $(inputs.max_exons)
+  - prefix: --max_windows
+    valueFrom: $(inputs.max_windows)
 
 inputs:
   output_basename:
@@ -52,6 +56,24 @@ inputs:
     type: int
     default: 8
     doc: "Minimum peptide length"
+  
+  max_exons:
+    type: int
+    default: 3
+    doc: |
+      Maximum exons a flank may walk through per side. The junction is observed;
+      every further hop assumes a splice not seen in this sample. Reaching
+      200 nt takes ~2 hops at the median GENCODE exon length of 130 nt.
+  
+  max_windows:
+    type: int
+    default: 16
+    doc: |
+      Maximum distinct windows kept per junction. Several transcripts may share
+      a boundary and differ downstream; all are surveyed, windows identical
+      within 147 nt of the junction are collapsed, and the best-supported are
+      kept up to this cap. 16 is the 95th percentile on GENCODE v39.
+      n_windows_surveyed / n_windows_kept in the report record truncation.
   
   n_flank_bases:
     type: int

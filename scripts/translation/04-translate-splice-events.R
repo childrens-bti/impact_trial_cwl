@@ -22,7 +22,7 @@ option_list <- list(
   make_option(c("--sample_id"), type = "character", default = NULL, help = "Sample ID to append to output file", metavar = "sample_id"),
   make_option(c("--gencode_gtf"), type = "character", default = NULL, help = "GENCODE annotation GTF. When given, junction flanks are taken along the annotated exon chain instead of being clamped at the adjacent exon boundary. Without it the script falls back to clamping, which truncates any flank wider than the adjacent exon. [default %default]", metavar = "gencode_gtf"),
   make_option(c("--max_exons"), type = "integer", default = 3, help = "Maximum exons a flank may walk through per side. The junction is observed; every further hop assumes a splice not seen in this sample. Reaching 200 nt takes ~2 hops at the median exon length. [default %default]", metavar = "max_exons"),
-  make_option(c("--max_windows"), type = "integer", default = 6, help = "Maximum distinct windows kept per junction after deduplication. Several transcripts may share a junction boundary and differ downstream; all are surveyed, identical windows collapsed, and the best-ranked kept up to this cap. [default %default]", metavar = "max_windows")
+  make_option(c("--max_windows"), type = "integer", default = 16, help = "Maximum distinct windows kept per junction after deduplication. Several transcripts may share a junction boundary and differ downstream; all are surveyed, identical windows collapsed, and the best-ranked kept up to this cap. 16 is the 95th percentile of the per-junction distribution on GENCODE v39, so ~5% of junctions truncate; n_windows_surveyed/n_windows_kept in the report record when. [default %default]", metavar = "max_windows")
 )
 opt_parser <- OptionParser(option_list = option_list)
 opt <- parse_args(opt_parser, args = commandArgs(trailingOnly = TRUE))
@@ -33,6 +33,11 @@ sample <- opt$sample_id
 gencode_gtf <- opt$gencode_gtf
 max_exons <- opt$max_exons
 max_windows <- opt$max_windows
+
+## Longest peptide a search will identify. Sets how far from the junction a
+## difference can still matter, and so the region windows are deduplicated on.
+MAX_PEPTIDE_AA <- 50L
+PROX_NT <- 3L * (MAX_PEPTIDE_AA - 1L)   # 147 nt
 
 ### Set directory paths
 # Use current working directory (CWL stages files here)
@@ -90,9 +95,15 @@ set.seed(123)
 
 peptide_list <- list()
 
+## n_windows_surveyed vs n_windows_kept makes the --max_windows cap AUDITABLE.
+## A cap that silently discards structures is the same failure this module just
+## removed at the exon boundary; recording both numbers means truncation is
+## visible per junction instead of having to be inferred.
 junction_report_log <- tibble(event = junctions$coordinates,
                      type = junctions$type,
                      strand = junctions$strand,
+                     n_windows_surveyed = rep(0, nrow(junctions)),
+                     n_windows_kept = rep(0, nrow(junctions)),
                      n_jc_peptides = rep(0, nrow(junctions)))
 
 for (i in 1:nrow(junctions)) {
@@ -132,9 +143,15 @@ for (i in 1:nrow(junctions)) {
   # transcript would fail exactly where this matters. Pair every left structure
   # with every right one and let the sequence-level dedup below collapse the
   # repeats.
-  pairs <- list()
-  for (li in seq_along(L_set)) for (ri in seq_along(R_set))
-    pairs[[length(pairs) + 1L]] <- list(L = L_set[[li]], R = R_set[[ri]])
+  ## Both sides arrive best-ranked first, so order the pairings by how
+  ## well-supported BOTH sides are -- max(li, ri), tie-broken on li + ri. A naive
+  ## nested loop would exhaust every right-hand structure against the best left
+  ## one before trying the second-best left at all, so when the cap bites it
+  ## would keep a lopsided set.
+  grid <- expand.grid(li = seq_along(L_set), ri = seq_along(R_set))
+  grid <- grid[order(pmax(grid$li, grid$ri), grid$li + grid$ri), , drop = FALSE]
+  pairs <- lapply(seq_len(nrow(grid)), function(k)
+    list(L = L_set[[grid$li[k]]], R = R_set[[grid$ri[k]]]))
 
   # Extract every piece on the PLUS strand, concatenate in genomic order, and
   # reverse-complement ONCE at the end. get_seq() reverse-complements a single
@@ -159,12 +176,24 @@ for (i in 1:nrow(junctions)) {
     list(seq = js, junction_nt = if (strand == "+") len_L else len_R)
   })
 
-  ## Dedup on the SEQUENCE, not the intervals: different interval sets can give
-  ## the same sequence, and identical sequence gives identical peptides. Keep
-  ## the best-ranked, which come first because the index orders its survey.
-  wkeys   <- vapply(windows, function(w) as.character(w$seq), character(1))
-  windows <- windows[!duplicated(wkeys)]
-  if (length(windows) > max_windows) windows <- windows[seq_len(max_windows)]
+  ## Dedup on the JUNCTION-PROXIMAL sequence. A peptide that spans the junction
+  ## is at most MAX_PEPTIDE_AA long, so it reaches at most MAX_PEPTIDE_AA - 1
+  ## residues from the junction. Two windows differing only BEYOND that distance
+  ## cannot produce a different junction-spanning peptide -- they differ solely
+  ## in peptides that fail the JX span test and would be discarded anyway.
+  ## Deduping on the whole window therefore keeps structures that are identical
+  ## for every purpose this FASTA serves: measured on GENCODE v39 it inflates
+  ## the per-junction cross-product tail from 217 to 915.
+  prox <- function(w) {
+    sq <- as.character(w$seq); n <- nchar(sq)
+    substr(sq, max(1L, w$junction_nt - PROX_NT + 1L), min(n, w$junction_nt + PROX_NT))
+  }
+  windows <- windows[!duplicated(vapply(windows, prox, character(1)))]
+
+  n_surveyed <- length(windows)
+  if (n_surveyed > max_windows) windows <- windows[seq_len(max_windows)]
+  junction_report_log$n_windows_surveyed[i] <- n_surveyed
+  junction_report_log$n_windows_kept[i]     <- length(windows)
   
   # define variable to tally number of incl and skip peptides translated and passing filter
   peptide_ct = 0

@@ -159,6 +159,14 @@ inputs:
     type: int
     default: 8
     doc: "Minimum peptide length for splice events"
+  max_exons:
+    type: int
+    default: 3
+    doc: "Maximum exons a junction flank may walk through per side"
+  max_windows:
+    type: int
+    default: 16
+    doc: "Maximum distinct windows kept per junction after proximal deduplication"
   n_flank_bases:
     type: int
     default: 200
@@ -294,6 +302,8 @@ steps:
       tumor_specific_splice_products: filter_splice_events/tumor_specific_splice_products
       genome_fasta: genome_fasta
       gencode_gtf: gencode_gtf
+      max_exons: max_exons
+      max_windows: max_windows
       min_peptide_length: min_peptide_length
       n_flank_bases: n_flank_bases
     out:

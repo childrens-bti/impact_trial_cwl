@@ -18,6 +18,8 @@ results_dir="$SCRIPT_DIR/results"
 min_peptide_length="8"
 n_flank_bases="200"
 gencode_gtf=""
+max_exons="3"
+max_windows="16"
 
 # Help page
 usage() {
@@ -73,6 +75,12 @@ while [ "$#" -gt 0 ]; do
     --gencode_gtf)
       [ "$#" -ge 2 ] || { echo "Error: --gencode_gtf requires a value" >&2; usage; exit 1; }
       gencode_gtf="$2"; shift 2 ;;
+    --max_exons)
+      [ "$#" -ge 2 ] || { echo "Error: --max_exons requires a value" >&2; usage; exit 1; }
+      max_exons="$2"; shift 2 ;;
+    --max_windows)
+      [ "$#" -ge 2 ] || { echo "Error: --max_windows requires a value" >&2; usage; exit 1; }
+      max_windows="$2"; shift 2 ;;
     -h|--help)
       usage; exit 0 ;;
     --) shift; break ;;               # end of options
@@ -121,7 +129,9 @@ splice_event_file=$root_dir/analyses/splice-junction-filtering/results/$rna_samp
 
 translate_args=(--input "$splice_event_file" --sample_id "$rna_sample_id"
                 --min_peptide_length "$min_peptide_length"
-                --n_flank_bases "$n_flank_bases")
+                --n_flank_bases "$n_flank_bases"
+                --max_exons "$max_exons"
+                --max_windows "$max_windows")
 [ -n "$gencode_gtf" ] && translate_args+=(--gencode_gtf "$gencode_gtf")
 
 Rscript --vanilla 04-translate-splice-events.R "${translate_args[@]}"
