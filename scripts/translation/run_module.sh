@@ -16,7 +16,10 @@ results_dir="$SCRIPT_DIR/results"
 
 # Default values
 min_peptide_length="8"
-n_flank_bases="20"
+n_flank_bases="200"
+gencode_gtf=""
+max_exons="3"
+max_windows="16"
 
 # Help page
 usage() {
@@ -34,6 +37,7 @@ Options:
   --annofuse_file <string>          sample annofuse filter file
   --min_peptide_length <int>        Minimum amino acid length required to retain translated splice junction peptides (default: ${min_peptide_length})
   --n_flank_bases <int>             Number of nucleotides flanking splice junctions to include during sequence extraction (default: ${n_flank_bases})
+  --gencode_gtf <path>              GENCODE annotation GTF. Flanks follow the annotated exon chain instead of stopping at the adjacent exon boundary; without it a wide --n_flank_bases is silently truncated
   -h, --help                        Show this help message and exit
 
 EOF
@@ -68,6 +72,15 @@ while [ "$#" -gt 0 ]; do
     --n_flank_bases)
       [ "$#" -ge 2 ] || { echo "Error: --n_flank_bases requires a value" >&2; usage; exit 1; }
       n_flank_bases="$2"; shift 2 ;;
+    --gencode_gtf)
+      [ "$#" -ge 2 ] || { echo "Error: --gencode_gtf requires a value" >&2; usage; exit 1; }
+      gencode_gtf="$2"; shift 2 ;;
+    --max_exons)
+      [ "$#" -ge 2 ] || { echo "Error: --max_exons requires a value" >&2; usage; exit 1; }
+      max_exons="$2"; shift 2 ;;
+    --max_windows)
+      [ "$#" -ge 2 ] || { echo "Error: --max_windows requires a value" >&2; usage; exit 1; }
+      max_windows="$2"; shift 2 ;;
     -h|--help)
       usage; exit 0 ;;
     --) shift; break ;;               # end of options
@@ -114,7 +127,14 @@ python 03-arriba-fusion-translate.py \
 
 splice_event_file=$root_dir/analyses/splice-junction-filtering/results/$rna_sample_id-tumor-specific-splice-products.tsv
 
-Rscript --vanilla 04-translate-splice-events.R --input $splice_event_file --sample_id $rna_sample_id
+translate_args=(--input "$splice_event_file" --sample_id "$rna_sample_id"
+                --min_peptide_length "$min_peptide_length"
+                --n_flank_bases "$n_flank_bases"
+                --max_exons "$max_exons"
+                --max_windows "$max_windows")
+[ -n "$gencode_gtf" ] && translate_args+=(--gencode_gtf "$gencode_gtf")
+
+Rscript --vanilla 04-translate-splice-events.R "${translate_args[@]}"
 
 echo "✅ Translation completed."
 

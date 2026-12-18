@@ -159,10 +159,18 @@ inputs:
     type: int
     default: 8
     doc: "Minimum peptide length for splice events"
+  max_exons:
+    type: int
+    default: 3
+    doc: "Maximum exons a junction flank may walk through per side"
+  max_windows:
+    type: int
+    default: 16
+    doc: "Maximum distinct windows kept per junction after proximal deduplication"
   n_flank_bases:
     type: int
-    default: 20
-    doc: "Number of junction-flanking nucleotides"
+    default: 200
+    doc: "Number of junction-flanking nucleotides. Must exceed the longest expected peptide; 20 was shorter than almost every LysC peptide."
   
   # Filtering input (Step 8)
   uniprot_fasta:
@@ -293,6 +301,9 @@ steps:
       output_basename: output_basename_rna
       tumor_specific_splice_products: filter_splice_events/tumor_specific_splice_products
       genome_fasta: genome_fasta
+      gencode_gtf: gencode_gtf
+      max_exons: max_exons
+      max_windows: max_windows
       min_peptide_length: min_peptide_length
       n_flank_bases: n_flank_bases
     out:
