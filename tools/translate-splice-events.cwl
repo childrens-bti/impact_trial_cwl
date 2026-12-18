@@ -8,7 +8,11 @@ doc: |
 
 requirements:
   DockerRequirement:
-    dockerPull: "pgc-images.sbgenomics.com/childrens-bti/somatic_event_translation_cwl:v1.3.0"
+    # TEMPORARY: throwaway tag for Cavatica testing of the wider-junction-flank
+    # work. v1.3.0 does not contain util/get_junction_flank.R, and its copy of
+    # 04-translate-splice-events.R does not accept --gencode_gtf / --max_exons /
+    # --max_windows. REVERT to a released tag before merging.
+    dockerPull: "pgc-images.sbgenomics.com/childrens-bti/somatic_event_translation_cwl:dev-wider-flank"
   InitialWorkDirRequirement:
     listing:
       - $(inputs.genome_fasta)
