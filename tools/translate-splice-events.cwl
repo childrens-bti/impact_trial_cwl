@@ -45,8 +45,8 @@ inputs:
   
   n_flank_bases:
     type: int
-    default: 20
-    doc: "Number of junction-flanking nucleotides"
+    default: 200
+    doc: "Number of junction-flanking nucleotides. Must exceed the longest expected peptide; 20 was shorter than almost every LysC peptide."
 
 outputs:
   splice_peptides:

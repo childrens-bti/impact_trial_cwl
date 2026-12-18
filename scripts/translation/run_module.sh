@@ -16,7 +16,7 @@ results_dir="$SCRIPT_DIR/results"
 
 # Default values
 min_peptide_length="8"
-n_flank_bases="20"
+n_flank_bases="200"
 
 # Help page
 usage() {

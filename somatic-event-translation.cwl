@@ -161,8 +161,8 @@ inputs:
     doc: "Minimum peptide length for splice events"
   n_flank_bases:
     type: int
-    default: 20
-    doc: "Number of junction-flanking nucleotides"
+    default: 200
+    doc: "Number of junction-flanking nucleotides. Must exceed the longest expected peptide; 20 was shorter than almost every LysC peptide."
   
   # Filtering input (Step 8)
   uniprot_fasta:

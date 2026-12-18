@@ -18,7 +18,7 @@ library(optparse)
 option_list <- list(
   make_option(c("-i", "--input"), type = "character", default = NULL, help = "tumor-specific splice event file", metavar = "input"),
   make_option(c("--min_peptide_length"), type = "integer", default = 8, help = "Minimum peptide length [default %default]", metavar = "length"),
-  make_option(c("--n_flank_bases"), type = "integer", default = 20, help = "Number of junction-flanking nucleotides to retain for translation [default %default]", metavar = "n_flank_bases"),
+  make_option(c("--n_flank_bases"), type = "integer", default = 200, help = "Number of junction-flanking nucleotides to retain for translation. Must exceed the longest expected peptide: a junction-spanning peptide is only searchable if the whole peptide fits inside the window. LysC peptides run to a median 22 aa (66 nt), so 20 captured almost none. [default %default]", metavar = "n_flank_bases"),
   make_option(c("--sample_id"), type = "character", default = NULL, help = "Sample ID to append to output file", metavar = "sample_id")
 )
 opt_parser <- OptionParser(option_list = option_list)
@@ -100,15 +100,25 @@ for (i in 1:nrow(junctions)) {
   # get junction sequence
     if (strand == "+"){
       
-      junction_seq <- xscat(seqs$up_jc,
-                             seqs$down_jc)
+      first_piece  <- seqs$up_jc
+      second_piece <- seqs$down_jc
       
     } else if (strand == "-"){
       
-      junction_seq <- xscat(seqs$down_jc,
-                               seqs$up_jc)
+      first_piece  <- seqs$down_jc
+      second_piece <- seqs$up_jc
       
     }
+    
+    junction_seq <- xscat(first_piece, second_piece)
+    
+    ## Number of bases 5' of the junction IN THE ORIENTATION BEING TRANSLATED.
+    ## get_seq has already reverse-complemented a minus-strand interval, so this
+    ## is just the length of whichever piece is concatenated first. Deriving it
+    ## from the same variable that builds junction_seq means the offset and the
+    ## sequence cannot drift apart -- getting this backwards on the minus strand
+    ## is the easiest mistake to make here, and it is silent.
+    junction_nt <- length(first_piece)
   
   # define variable to tally number of incl and skip peptides translated and passing filter
   peptide_ct = 0
@@ -116,7 +126,8 @@ for (i in 1:nrow(junctions)) {
   # translate in three phases
   peptides <- translate_all_phases(junction_seq,
                                    coord_str = coord_str,
-                                   gene = gene)
+                                   gene = gene,
+                                   junction_nt = junction_nt)
   
   # filter for min peptide length
   filtered_peptides <- peptides %>%
