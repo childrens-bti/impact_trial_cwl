@@ -55,22 +55,6 @@ output_fasta <- glue::glue("{sample}_tumor_specific_splice_event_peptides.fasta"
 genome <- readDNAStringSet(genome_fa)
 names(genome) <- sub(" .*$", "", names(genome))
 
-### Exon index for exon-aware flanking.
-## Built once: hashed lookup, because a per-call data.table scan over 1.5M exons
-## costs ~15 ms, which is tens of minutes over a large event set.
-exon_idx <- NULL
-if (!is.null(gencode_gtf)) {
-  if (!file.exists(gencode_gtf)) stop("--gencode_gtf not found: ", gencode_gtf)
-  message("building exon index from ", gencode_gtf)
-  exon_idx <- build_exon_index(gencode_gtf)
-  message("  exons indexed: ", exon_idx$n_exons)
-} else {
-  warning("--gencode_gtf not supplied: junction flanks will be CLAMPED at the ",
-          "adjacent exon boundary. Any --n_flank_bases wider than that exon is ",
-          "silently truncated (median GENCODE v39 exon is 130 nt).",
-          call. = FALSE, immediate. = TRUE)
-}
-
 ### Load files
 events <- read_tsv(event_file, col_types = cols()) %>%
   dplyr::filter(chr %in% names(genome))
@@ -92,6 +76,28 @@ junctions <- events %>%
 set.seed(123)
 
 ### Translate junctions to peptides 
+
+### Exon index for exon-aware flanking.
+## Built AFTER the junctions are parsed so it can be restricted to the
+## coordinates actually in play. Only a transcript with an exon boundary at one
+## of these can ever be walked, so indexing the whole annotation does work that
+## is thrown away.
+exon_idx <- NULL
+if (!is.null(gencode_gtf)) {
+  if (!file.exists(gencode_gtf)) stop("--gencode_gtf not found: ", gencode_gtf)
+  message("building exon index from ", gencode_gtf)
+  jc_coords <- unique(c(paste0(junctions$chr, ":", junctions$jc_up_coord),
+                        paste0(junctions$chr, ":", junctions$jc_down_coord)))
+  exon_idx <- build_exon_index(gencode_gtf, coords = jc_coords)
+  message("  junction boundaries: ", length(jc_coords),
+          " | transcripts retained: ", exon_idx$n_tx,
+          " | exons indexed: ", exon_idx$n_exons)
+} else {
+  warning("--gencode_gtf not supplied: junction flanks will be CLAMPED at the ",
+          "adjacent exon boundary. Any --n_flank_bases wider than that exon is ",
+          "silently truncated (median GENCODE v39 exon is 130 nt).",
+          call. = FALSE, immediate. = TRUE)
+}
 
 peptide_list <- list()
 
