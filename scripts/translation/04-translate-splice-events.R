@@ -19,7 +19,8 @@ option_list <- list(
   make_option(c("-i", "--input"), type = "character", default = NULL, help = "tumor-specific splice event file", metavar = "input"),
   make_option(c("--min_peptide_length"), type = "integer", default = 8, help = "Minimum peptide length [default %default]", metavar = "length"),
   make_option(c("--n_flank_bases"), type = "integer", default = 200, help = "Number of junction-flanking nucleotides to retain for translation. Must exceed the longest expected peptide: a junction-spanning peptide is only searchable if the whole peptide fits inside the window. LysC peptides run to a median 22 aa (66 nt), so 20 captured almost none. [default %default]", metavar = "n_flank_bases"),
-  make_option(c("--sample_id"), type = "character", default = NULL, help = "Sample ID to append to output file", metavar = "sample_id")
+  make_option(c("--sample_id"), type = "character", default = NULL, help = "Sample ID to append to output file", metavar = "sample_id"),
+  make_option(c("--gencode_gtf"), type = "character", default = NULL, help = "GENCODE annotation GTF. When given, junction flanks are taken along the annotated exon chain instead of being clamped at the adjacent exon boundary. Without it the script falls back to clamping, which truncates any flank wider than the adjacent exon. [default %default]", metavar = "gencode_gtf")
 )
 opt_parser <- OptionParser(option_list = option_list)
 opt <- parse_args(opt_parser, args = commandArgs(trailingOnly = TRUE))
@@ -27,6 +28,7 @@ event_file <- opt$input
 min_peptide_length <- opt$min_peptide_length
 n_flank_bases <- opt$n_flank_bases
 sample <- opt$sample_id
+gencode_gtf <- opt$gencode_gtf
 
 ### Set directory paths
 # Use current working directory (CWL stages files here)
@@ -35,6 +37,7 @@ sample <- opt$sample_id
 # Source utility functions from Docker image
 source("/opt/somatic_event_translation/scripts/translation/util/get_seq.R")
 source("/opt/somatic_event_translation/scripts/translation/util/translate_all_phases.R")
+source("/opt/somatic_event_translation/scripts/translation/util/get_junction_flank.R")
 
 ### Input genome and output (file staged in current directory by CWL)
 genome_fa <- "GRCh38.primary_assembly.genome.fa.gz"
@@ -42,6 +45,22 @@ output_fasta <- glue::glue("{sample}_tumor_specific_splice_event_peptides.fasta"
 
 genome <- readDNAStringSet(genome_fa)
 names(genome) <- sub(" .*$", "", names(genome))
+
+### Exon index for exon-aware flanking.
+## Built once: hashed lookup, because a per-call data.table scan over 1.5M exons
+## costs ~15 ms, which is tens of minutes over a large event set.
+exon_idx <- NULL
+if (!is.null(gencode_gtf)) {
+  if (!file.exists(gencode_gtf)) stop("--gencode_gtf not found: ", gencode_gtf)
+  message("building exon index from ", gencode_gtf)
+  exon_idx <- build_exon_index(gencode_gtf)
+  message("  exons indexed: ", exon_idx$n_exons)
+} else {
+  warning("--gencode_gtf not supplied: junction flanks will be CLAMPED at the ",
+          "adjacent exon boundary. Any --n_flank_bases wider than that exon is ",
+          "silently truncated (median GENCODE v39 exon is 130 nt).",
+          call. = FALSE, immediate. = TRUE)
+}
 
 ### Load files
 events <- read_tsv(event_file, col_types = cols()) %>%
@@ -79,46 +98,49 @@ for (i in 1:nrow(junctions)) {
   coord_str <- event$coordinates
   gene <- as.character(event$geneSymbol)
   
-  # obtain junction intervals
-  
-  intervals <- list(
-    up_jc = c("start" = ifelse(
-      n_flank_bases > event$jc_up_coord - event$up_exon_start,
-      event$up_exon_start,
-      event$jc_up_coord - n_flank_bases),
-      "end" = as.numeric(event$jc_up_coord)),
-    down_jc = c("start" = as.numeric(event$jc_down_coord),
-                "end" = ifelse(
-                  n_flank_bases > event$down_exon_end - event$jc_down_coord,
-                  event$down_exon_end,
-                  event$jc_down_coord + n_flank_bases))
-  )
-  
-  # obtain nucleotide sequences 
-  seqs <- map(intervals, ~ get_seq(event$chr, .x["start"], .x["end"], event$strand))
-  
-  # get junction sequence
-    if (strand == "+"){
-      
-      first_piece  <- seqs$up_jc
-      second_piece <- seqs$down_jc
-      
-    } else if (strand == "-"){
-      
-      first_piece  <- seqs$down_jc
-      second_piece <- seqs$up_jc
-      
-    }
-    
-    junction_seq <- xscat(first_piece, second_piece)
-    
-    ## Number of bases 5' of the junction IN THE ORIENTATION BEING TRANSLATED.
-    ## get_seq has already reverse-complemented a minus-strand interval, so this
-    ## is just the length of whichever piece is concatenated first. Deriving it
-    ## from the same variable that builds junction_seq means the offset and the
-    ## sequence cannot drift apart -- getting this backwards on the minus strand
-    ## is the easiest mistake to make here, and it is silent.
-    junction_nt <- length(first_piece)
+  # obtain junction intervals, walking the annotated exon chain outward from each
+  # junction boundary. The original intervals were INCLUSIVE of the junction
+  # coordinate -- [jc_up_coord - n_flank_bases, jc_up_coord] is n_flank_bases + 1
+  # bases -- so request n_flank_bases + 1 here. Asking for exactly n_flank_bases
+  # takes one base fewer per side, which shifts the reading frame and changes
+  # every peptide.
+  L <- NULL; R <- NULL
+  if (!is.null(exon_idx)) {
+    L <- flank_left (exon_idx, event$chr, event$jc_up_coord,   n_flank_bases + 1L)
+    R <- flank_right(exon_idx, event$chr, event$jc_down_coord, n_flank_bases + 1L)
+  }
+  # No annotated exon boundary matches (a novel donor/acceptor), or no GTF was
+  # given: fall back to the original clamped interval.
+  if (is.null(L)) L <- data.frame(start = max(event$up_exon_start,
+                                              event$jc_up_coord - n_flank_bases),
+                                  end = as.numeric(event$jc_up_coord))
+  if (is.null(R)) R <- data.frame(start = as.numeric(event$jc_down_coord),
+                                  end = min(event$down_exon_end,
+                                            event$jc_down_coord + n_flank_bases))
+
+  # Extract every piece on the PLUS strand, concatenate in genomic order, and
+  # reverse-complement ONCE at the end. get_seq() reverse-complements a single
+  # interval, which was fine when each side WAS a single interval; now that a
+  # side can span several exons, reverse-complementing each piece and then
+  # concatenating would silently reorder the exons.
+  grab <- function(iv) {
+    if (!event$chr %in% names(genome)) return(DNAString(""))   # same guard as get_seq()
+    do.call(xscat, lapply(seq_len(nrow(iv)), function(k)
+      subseq(genome[[event$chr]], start = as.integer(iv$start[k]),
+             end = as.integer(iv$end[k]))))
+  }
+  len_L <- sum(as.integer(L$end) - as.integer(L$start) + 1L)
+  len_R <- sum(as.integer(R$end) - as.integer(R$start) + 1L)
+
+  junction_seq_plus <- xscat(grab(L), grab(R))
+  junction_seq <- if (strand == "+") junction_seq_plus else
+                  reverseComplement(junction_seq_plus)
+
+  ## Bases 5' of the junction IN THE TRANSLATED ORIENTATION. On the minus strand
+  ## the window is reverse-complemented, so the right-hand genomic flank comes
+  ## first and the junction offset is len_R, not len_L. Getting this backwards
+  ## is silent and wrong.
+  junction_nt <- if (strand == "+") len_L else len_R
   
   # define variable to tally number of incl and skip peptides translated and passing filter
   peptide_ct = 0

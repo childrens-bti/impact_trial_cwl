@@ -12,6 +12,7 @@ requirements:
   InitialWorkDirRequirement:
     listing:
       - $(inputs.genome_fasta)
+      - $(inputs.gencode_gtf)
 
 baseCommand: [Rscript, --vanilla, /opt/somatic_event_translation/scripts/translation/04-translate-splice-events.R]
 
@@ -24,6 +25,8 @@ arguments:
     valueFrom: $(inputs.min_peptide_length)
   - prefix: --n_flank_bases
     valueFrom: $(inputs.n_flank_bases)
+  - prefix: --gencode_gtf
+    valueFrom: $(inputs.gencode_gtf.basename)
 
 inputs:
   output_basename:
@@ -37,6 +40,13 @@ inputs:
   genome_fasta:
     type: File
     doc: "Reference genome FASTA"
+  
+  gencode_gtf:
+    type: File
+    doc: |
+      GENCODE annotation GTF. Junction flanks are taken along the annotated exon
+      chain rather than clamped at the adjacent exon boundary, so a wide
+      --n_flank_bases is actually obtained instead of silently truncated.
   
   min_peptide_length:
     type: int

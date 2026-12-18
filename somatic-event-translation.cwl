@@ -293,6 +293,7 @@ steps:
       output_basename: output_basename_rna
       tumor_specific_splice_products: filter_splice_events/tumor_specific_splice_products
       genome_fasta: genome_fasta
+      gencode_gtf: gencode_gtf
       min_peptide_length: min_peptide_length
       n_flank_bases: n_flank_bases
     out:
